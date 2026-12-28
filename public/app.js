@@ -23,7 +23,10 @@ function toast(text, bad) {
   const t = $('#toast'); t.textContent = text; t.className = bad ? 'on bad' : 'on';
   clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = ''), 5000);
 }
+// На GitHub Pages сервера нет: те же правила работают прямо в браузере.
+const LOCAL = 'local' in document.documentElement.dataset ? await import('../src/browser.js') : null;
 async function call(path, body) {
+  if (LOCAL) return LOCAL.local(path.split('/')[2], body);
   let r;
   try { r = await fetch('/api/spaces' + path, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
   catch { throw new Error('Нет связи с сервером. Проверьте интернет и повторите'); }
@@ -126,7 +129,7 @@ function accountant() {
   <h2>Платежи</h2>${none.length > 0 && h`<p class="note lead-in">Без команды ${usd(sum(none, r => r.sum))}: картой платят две команды. Выберите, чей это расход, дальше запомним.</p>`}
   <ul class="list pays"><li class="cap"><span>За что</span><span>Карта</span><span class="cost">Сумма</span><span>Чей расход</span></li>${shown.map(r => h`<li><div>${r.name}${r.note && h`<p>${r.note}</p>`}</div><span class="card">${/^\d+$/.test(r.card) && h`<span class="phone">карта </span>`}${r.card || 'не указана'}</span><b class="cost">${usd(r.sum)}</b><div>${whose(r)}</div></li>`)}</ul>
   ${rows.length > 15 && h`<p class="done"><button class="link" data-do="fold" data-id="all">${all ? 'Свернуть' : `Показать все ${rows.length}`}</button></p>`}
-  <div class="acts gap"><button class="btn" data-do="pay">Добавить платёж криптой или личной картой</button><a class="btn" href="/api/spaces/${space}/services.csv">Скачать для Excel</a></div>
+  <div class="acts gap"><button class="btn" data-do="pay">Добавить платёж криптой или личной картой</button>${LOCAL ? btn('Скачать для Excel', 'csv') : h`<a class="btn" href="/api/spaces/${space}/services.csv">Скачать для Excel</a>`}</div>
   ${crypto.length > 0 && h`<p class="note under">Платили криптой, за ${NOM[m]} ещё не внесли: ${crypto.join(', ')}</p>`}`;
 }
 
@@ -266,6 +269,11 @@ const DO = {
   owner(id) { const i = by(id); ask(`Кто отвечает за ${i.name}`, picker('Сотрудник', 'ownerId', i.team ?? i.asksTeam), 'Сохранить', async f => { await act('owner', { id, ...f }); toast('Сохранили'); }); },
   journal: () => ask('Журнал', h`<ul class="log">${V.log.map(l => h`<li>${date(l.at)}. <b>${l.who}</b>: ${l.id ? `${by(l.id)?.name}. ` : ''}${l.text}</li>`)}</ul>`),
   reset: () => ask('Начать заново', h`<p>Все решения в этой копии демо сотрутся.</p>`, 'Стереть и начать', async () => { open = null; await act('reset'); location.hash = 'director'; toast('Исходные данные вернулись'); }, 'stop'),
+  csv() {
+    const { month, csv } = LOCAL.localCsv(), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `services-${month}.csv`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  },
   copy: async () => { await copyText(location.href); toast('Ссылка скопирована. По ней откроется эта же копия'); },
 };
 
@@ -285,6 +293,7 @@ addEventListener('hashchange', () => { open = null; find = ''; if (dlg.open) dlg
 
 // ---------- запуск ----------
 async function start() {
+  if (LOCAL) { space = 'local'; V = (await call('/local')).view; return render(); }
   const KEY = 'chey-schet', store = { get: () => { try { return localStorage.getItem(KEY); } catch { return null; } }, set: v => { try { localStorage.setItem(KEY, v); } catch { /* приватный режим */ } } };
   const fromUrl = /^\/w\/([\w-]{16})$/.exec(location.pathname)?.[1];
   for (const id of [fromUrl, store.get()]) {
@@ -296,4 +305,4 @@ async function start() {
   history.replaceState(null, '', `/w/${space}${location.hash}`);
   render();
 }
-start().catch(e => { main.innerHTML = put(h`<h1>Не открылось</h1><p class="lead">${e.message}</p><p style="margin-top:1rem"><a class="btn" href="/">Попробовать снова</a></p>`); });
+start().catch(e => { main.innerHTML = put(h`<h1>Не открылось</h1><p class="lead">${e.message}</p><p style="margin-top:1rem"><a class="btn" href="${LOCAL ? location.pathname : '/'}">Попробовать снова</a></p>`); });

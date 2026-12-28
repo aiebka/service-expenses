@@ -4,7 +4,8 @@ import { parseAmount, parseStatement } from '../src/csv.js';
 import { addMonths, classify, closedMonth, importTx, judgeRequest, merchantKey, monthly, nextWorkday } from '../src/domain.js';
 import { run, tick } from '../src/commands.js';
 import { nextStatement, seed } from '../src/seed.js';
-import { wind } from '../src/server.js';
+import { wind } from '../src/demo.js';
+import { local, localCsv } from '../src/browser.js';
 import { view } from '../src/view.js';
 
 const worker = { id: 'a', name: 'Анна', team: 'T', status: 'active', leftAt: null };
@@ -320,4 +321,22 @@ test('покупку без ответа бухгалтера узнаём со 
   const { s, look } = demo(); buy(s, 'Дорогой', 40000);
   importTx(s, [{ date: '2027-01-09', amount: 40000, raw: 'ДОРОГОЙ', card: '9782' }, { date: '2027-01-31', amount: 1, raw: 'Z', card: '9782' }]); tick(s);
   assert.equal(look('Дорогой').last, '2027-01-09');
+});
+
+test('без сервера: решение сохраняется в браузере, ошибка ничего не портит, старая копия заменяется', () => {
+  const box = new Map();
+  globalThis.localStorage = { getItem: k => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) };
+  try {
+    const first = local().view, item = first.items.find(i => i.name === 'BigSpy');
+    local('cancel', { id: item.id, by: 'director' });
+    const saved = box.get('service-expenses');
+    assert.notDeepEqual(local().view.items.find(i => i.id === item.id), item);
+    assert.throws(() => local('cancel', { id: 'нет такого' }));
+    assert.equal(box.get('service-expenses'), saved);
+    assert.equal(local('month').view.month, '2027-01');
+    assert.match(localCsv().csv, /Hetzner/);
+    assert.deepEqual(local('reset').view, first);
+    box.set('service-expenses', '{"data":1}');
+    assert.deepEqual(local().view, first);
+  } finally { delete globalThis.localStorage; }
 });

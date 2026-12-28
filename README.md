@@ -24,7 +24,7 @@
 
 # Ответ
 
-**[Видео, 4 минуты](https://aiebka.github.io/service-expenses/docs/demo.mp4)**
+**[Открыть сервис](https://aiebka.github.io/service-expenses/)** · **[Видео, 4 минуты](https://aiebka.github.io/service-expenses/docs/demo.mp4)**
 
 **Главная проблема:** подписки продлеваются сами, и никто не обязан сказать, нужны ли они. Поэтому расходы растут, а полной картины нет ни у кого.
 

@@ -4,28 +4,14 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, extname, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { run, tick, UserError } from './commands.js';
-import { addDays, lastDate } from './domain.js';
-import { DATA, nextStatement, seed } from './seed.js';
+import { UserError } from './commands.js';
+import { apply, wind } from './demo.js';
+import { DATA, seed } from './seed.js';
 import { servicesCsv, view } from './view.js';
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const FILES = new Map(['index.html', 'app.js', 'style.css', 'icon.svg'].map(f => [f, readFileSync(join(PUBLIC, f))]));
-/** Календарь демо: данные кончаются в ноябре, дальше день в копии идёт вместе с настоящим. */
-export function wind(s, real = new Date().toISOString().slice(0, 10)) {
-  const day = s.clock && addDays(s.clock.day, Math.round((Date.parse(real) - Date.parse(s.clock.at)) / 864e5));
-  if (!day || day < lastDate(s)) s.clock = { at: real, day: lastDate(s) };
-  const now = day > s.clock.day ? day : s.clock.day, moved = now !== s.now;
-  s.now = now;
-  return tick(s) || moved;
-}
-
-/** Демо: прошёл месяц, банк прислал платежи и итог по каждой карте. */
-function nextMonth(state) {
-  const { csv, month, cards } = nextStatement(state);
-  return run(state, 'import', { csv, full: true, bank: { month, cards } });
-}
 
 const MAX_BODY = 1.5e6, KEEP_DAYS = 90, MAX_SPACES = 20000;
 
@@ -86,8 +72,8 @@ export function createApp(dbPath) {
         // Ниже нет await: чтение, изменение и запись идут подряд, параллельные запросы не теряют данные.
         const state = action === 'reset' ? (load(id) && seed()) : load(id);
         if (!state) return json(404, { error: 'Этой копии демо больше нет' });
-        const result = action === 'reset' ? null : action === 'month' ? nextMonth(state) : run(state, action, args);
-        wind(state); save(id, state);
+        const result = action === 'reset' ? (wind(state), null) : apply(state, action, args);
+        save(id, state);
         return json(200, { result, view: view(state) });
       }
       const state = load(id);
