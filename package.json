@@ -1,0 +1,9 @@
+{
+  "name": "service-expenses",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Расходы на сервисы: у каждого списания есть хозяин и решение",
+  "engines": { "node": ">=24" },
+  "scripts": { "start": "node src/server.js", "test": "node --test" }
+}
